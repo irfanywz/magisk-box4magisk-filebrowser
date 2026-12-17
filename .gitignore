@@ -1,0 +1,4 @@
+dist/
+platform-tools/
+*.exe
+*.dll

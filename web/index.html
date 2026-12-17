@@ -1,0 +1,177 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#202020"><title>Box Editor</title>
+<style>
+:root{color-scheme:dark;--bg:#202020;--side:#2d2d30;--card:#2a2a2d;--line:#3b3b40;--tx:#ddd;--dim:#8b8b93;--ac:#387cec;--red:#e5534b}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif;display:flex;height:100dvh}
+nav{width:88px;background:var(--side);display:flex;flex-direction:column;gap:.3rem;padding:.8rem .4rem}
+nav b{text-align:center;color:var(--ac);font-size:18px;margin-bottom:.8rem}
+nav button{display:flex;flex-direction:column;align-items:center;gap:.3rem;background:none;border:0;color:var(--dim);padding:.7rem 0;border-radius:8px;cursor:pointer;font:12px system-ui}
+nav button.on{color:var(--ac);background:#ffffff0d}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{flex:1;display:flex;flex-direction:column;min-width:0;padding:1.2rem;gap:.8rem;overflow:auto}
+h1{margin:0;font-size:24px}.bar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;gap:.4rem;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:20px;padding:.45rem .9rem;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--ac)}.pri{background:var(--ac);border-color:var(--ac);color:#fff}.icon{background:none;border:0;color:var(--dim);padding:.5rem;cursor:pointer}.icon:hover{color:var(--ac)}.del:hover{color:var(--red)}
+input,textarea{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;font:inherit;outline:none}input:focus,textarea:focus{border-color:var(--ac)}
+.card{background:var(--card);border-radius:10px;overflow:hidden;flex-shrink:0}
+.row{display:flex;align-items:center;border-bottom:1px solid var(--line);padding:0 .4rem 0 .9rem}.row:last-child{border:0}.row:hover{background:#ffffff08}
+.name{flex:1;min-width:0;display:flex;gap:.7rem;align-items:center;padding:.8rem 0;cursor:pointer}.name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dir svg{color:var(--ac)}
+small{color:var(--dim);white-space:nowrap;margin-left:auto;padding-left:.5rem}.empty{padding:2rem;text-align:center;color:var(--dim)}
+.crumb{background:none;border:0;color:var(--ac);cursor:pointer;font:inherit;padding:.1rem .2rem}
+#editor{flex:1;display:flex;flex-direction:column;gap:.6rem;min-height:0}
+textarea{flex:1;resize:none;font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2}
+pre{margin:0;padding:1rem;white-space:pre-wrap;word-break:break-word;font:12px/1.6 ui-monospace,Consolas,monospace;min-height:12rem}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;width:min(22rem,90vw);padding:1.2rem}dialog::backdrop{background:#000a}dialog p{margin:0 0 .8rem}dialog input{width:100%;margin-bottom:.8rem}
+#toast{position:fixed;left:50%;bottom:5.5rem;transform:translateX(-50%);background:var(--ac);color:#fff;padding:.6rem 1.1rem;border-radius:20px;max-width:90vw}#toast.err{background:var(--red)}
+@media(max-width:640px){body{flex-direction:column-reverse}nav{width:auto;flex-direction:row;padding:.3rem .3rem calc(.3rem + env(safe-area-inset-bottom))}nav b{display:none}nav button{flex:1;padding:.4rem 0}main{padding:.8rem}}
+</style></head><body>
+<nav><b>BOX</b><button data-page="files" class="on"><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>Config</button><button data-page="control"><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0"/></svg>Service</button></nav>
+<main id="files">
+  <div id="browse" style="display:contents">
+    <h1>Config</h1>
+    <div class="bar" id="crumbs"></div>
+    <div class="bar"><input id="search" class="grow" placeholder="Cari file…"><button class="btn" id="newfile">+ File</button><button class="btn" id="newdir">+ Folder</button><button class="btn pri" id="upload">Upload</button><input type="file" id="picker" hidden></div>
+    <div class="card" id="list"></div>
+  </div>
+  <div id="editor" hidden>
+    <div class="bar"><button class="btn" id="close">← Kembali</button><b class="grow" id="fname"></b><button class="btn" id="save">Simpan</button><button class="btn pri" id="saverestart">Simpan + Restart</button></div>
+    <textarea id="text" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+  </div>
+</main>
+<main id="control" hidden><h1>Service</h1>
+  <div class="bar"><button class="btn pri" data-box="start">Start</button><button class="btn" data-box="restart">Restart</button><button class="btn" data-box="stop">Stop</button><button class="btn" data-box="status">Cek status</button></div>
+  <div class="card"><pre id="out">Tekan "Cek status" untuk melihat keadaan box.</pre></div>
+</main>
+<dialog id="dlg"><form method="dialog"><p id="msg"></p><input id="val" autocomplete="off" autocapitalize="off"><div class="bar"><span class="grow"></span><button class="btn" type="button" onclick="this.closest('dialog').close()">Batal</button><button class="btn pri" value="ok">OK</button></div></form></dialog>
+<div id="toast" hidden></div>
+<script>
+const $=id=>document.getElementById(id);
+const ic=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const ICON={dir:'M3 6h6l2 2h10v11H3z',file:'M6 3h8l4 4v14H6zM14 3v4h4',down:'M12 4v11m-5-4 5 5 5-5M5 20h14',edit:'M4 20h4L19 9l-4-4L4 16z',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'};
+let cwd='',file=null,saved='',items=[],timer;
+let pass=localStorage.getItem('pass')||'';
+if(location.hash.startsWith('#pw=')){pass=decodeURIComponent(location.hash.slice(4));history.replaceState(null,'',location.pathname)}
+// Alamat: #/folder/file untuk config, #service untuk halaman service.
+const hashOf=p=>'#/'+p.split('/').map(encodeURIComponent).join('/');
+function go(hash){if(location.hash===hash)run(route)();else location.hash=hash}
+async function route(){
+  if(location.hash==='#service'){page('control');document.title='Service - Box Editor';return}
+  let path='';
+  try{path=location.hash.slice(2).split('/').filter(Boolean).map(decodeURIComponent).join('/')}catch{}
+  page('files');
+  if(file!==null&&path===file){document.title=file.split('/').pop()+' - Box Editor';return}
+  if(dirty()&&!await ask('Perubahan belum disimpan. Buang?')){history.replaceState(null,'',hashOf(file));return}
+  file=null;view(false);
+  const parts=path.split('/'),name=parts.pop();
+  cwd=parts.join('/');
+  let entry;
+  if(path){
+    entry=(await fetchList()).find(i=>i.name===name);
+    if(!entry){cwd='';toast('Tidak ditemukan: '+path,true)}
+    else if(entry.dir)cwd=path;
+  }
+  await load();
+  document.title=(path||'box')+' - Box Editor';
+  if(entry&&!entry.dir){await openFile(path,entry.size);document.title=name+' - Box Editor'}
+}
+const q=o=>new URLSearchParams(o);
+const join=n=>cwd?cwd+'/'+n:n;
+function toast(text,err){const t=$('toast');t.textContent=text;t.className=err?'err':'';t.hidden=false;clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,3000)}
+// ask: value null = konfirmasi saja
+function ask(msg,value=null,type='text'){
+  return new Promise(done=>{
+    const d=$('dlg'),v=$('val');
+    $('msg').textContent=msg;v.hidden=value===null;v.type=type;v.value=value??'';
+    d.returnValue='';d.onclose=()=>done(d.returnValue==='ok'?(value===null?true:v.value):null);
+    d.showModal();if(value!==null)v.focus();
+  });
+}
+async function api(url,opt={}){
+  for(;;){
+    const r=await fetch(url,{...opt,headers:{'X-Pin':pass}});
+    if(r.status===401){pass=await ask('Masukkan password','','password');if(!pass)throw Error('Password diperlukan');continue}
+    localStorage.setItem('pass',pass);
+    if(!r.ok)throw Error(await r.text());
+    return r;
+  }
+}
+const run=fn=>async(...a)=>{try{await fn(...a)}catch(e){toast(e.message,true)}};
+const op=(what,path,to='')=>api('/api/op?'+q({do:what,path,to}),{method:'POST'});
+const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+function el(tag,cls,text){const e=document.createElement(tag);e.className=cls;if(text!=null)e.textContent=text;return e}
+function action(icon,title,fn,cls=''){const b=el('button','icon '+cls);b.innerHTML=ic(ICON[icon]);b.title=title;b.onclick=run(fn);return b}
+function crumbs(){
+  const parts=cwd?cwd.split('/'):[];
+  $('crumbs').replaceChildren(...['box',...parts].flatMap((p,i)=>{
+    const b=el('button','crumb',p);b.onclick=()=>go(hashOf(parts.slice(0,i).join('/')));
+    return i?['/',b]:[b];
+  }));
+}
+function render(){
+  const f=$('search').value.toLowerCase();
+  const rows=items.filter(i=>i.name.toLowerCase().includes(f)).map(it=>{
+    const row=el('div','row'),name=el('div','name'+(it.dir?' dir':''));
+    name.innerHTML=ic(ICON[it.dir?'dir':'file']);
+    name.append(el('span','',it.name));
+    if(!it.dir)name.append(el('small','',size(it.size)));
+    name.onclick=()=>go(hashOf(join(it.name)));
+    row.append(name);
+    if(!it.dir)row.append(action('down','Unduh',()=>download(join(it.name),it.name)));
+    row.append(action('edit','Ganti nama',async()=>{const n=await ask('Nama baru',it.name);if(n&&n!==it.name){await op('rename',join(it.name),join(n));await load()}}));
+    row.append(action('trash','Hapus',async()=>{if(await ask('Hapus '+it.name+'?')){await op('delete',join(it.name));toast('Dihapus');await load()}},'del'));
+    return row;
+  });
+  $('list').replaceChildren(...rows.length?rows:[el('div','empty','Tidak ada file')]);
+}
+async function fetchList(){return (await api('/api/list?'+q({path:cwd}))).json()}
+async function load(){
+  items=(await fetchList()).sort((a,b)=>b.dir-a.dir||a.name.localeCompare(b.name));
+  $('search').value='';crumbs();render();
+}
+async function download(path,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(await (await api('/api/file?'+q({path}))).blob());
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+function view(editing){$('editor').hidden=!editing;$('browse').style.display=editing?'none':'contents'}
+async function openFile(path,bytes){
+  if(bytes>2<<20)throw Error('File terlalu besar untuk diedit, unduh saja');
+  const t=await (await api('/api/file?'+q({path}))).text();
+  if(t.includes('\0'))throw Error('File biner tidak bisa diedit');
+  file=path;$('text').value=t;saved=$('text').value;$('fname').textContent=path;view(true);
+}
+const dirty=()=>file!==null&&$('text').value!==saved;
+async function save(){
+  if(file===null)return false;
+  const t=$('text').value;
+  if(file.endsWith('.json'))try{JSON.parse(t)}catch(e){if(!await ask('JSON tidak valid: '+e.message+'. Tetap simpan?'))return false}
+  await api('/api/file?'+q({path:file}),{method:'PUT',body:t});saved=t;toast('Tersimpan');return true;
+}
+function page(name){
+  for(const m of document.querySelectorAll('main'))m.hidden=m.id!==name;
+  for(const b of document.querySelectorAll('nav button'))b.classList.toggle('on',b.dataset.page===name);
+}
+async function box(what){
+  page('control');$('out').textContent='Menjalankan '+what+'…';
+  try{$('out').textContent=await (await api('/api/box?'+q({do:what}),{method:'POST'})).json()||'(tanpa output)'}
+  catch(e){$('out').textContent=e.message;throw e}
+}
+async function create(name,body){
+  if((await fetchList()).some(i=>i.name===name)&&!await ask(name+' sudah ada. Timpa?'))return;
+  await api('/api/file?'+q({path:join(name)}),{method:'PUT',body});toast('Tersimpan');await load();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.page==='control'?'#service':hashOf(file??cwd)));
+document.querySelectorAll('[data-box]').forEach(b=>b.onclick=run(()=>box(b.dataset.box)));
+$('save').onclick=run(save);
+$('saverestart').onclick=run(async()=>{if(await save())await box('restart')});
+$('close').onclick=()=>go(hashOf(cwd));
+onhashchange=run(route);
+$('search').oninput=render;
+$('newfile').onclick=run(async()=>{const n=await ask('Nama file baru','');if(n)await create(n,'')});
+$('newdir').onclick=run(async()=>{const n=await ask('Nama folder baru','');if(n){await op('mkdir',join(n));await load()}});
+$('upload').onclick=()=>$('picker').click();
+$('picker').onchange=run(async()=>{const f=$('picker').files[0];if(f)await create(f.name,f);$('picker').value=''});
+onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='s'&&file!==null){e.preventDefault();run(save)()}};
+onbeforeunload=e=>{if(dirty())e.preventDefault()};
+run(route)();
+</script></body></html>
