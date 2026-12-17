@@ -1,5 +1,7 @@
 # Box Editor
 
+![preview.png](preview.png)
+
 Module Magisk: editor file config box4root (`/data/adb/box`) lewat web. Dibuat dari starter-magisk-go.
 
 ## Pasang
